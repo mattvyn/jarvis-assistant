@@ -15,5 +15,11 @@
     <string name="gmail">Gmail</string>
     <string name="about">About</string>
     <string name="foundation_placeholder">This screen is prepared for a later development phase.</string>
-    <string name="foundation_note">Phase 1 foundation is active. No AI, voice, memory, device, notification, or Gmail services are enabled yet.</string>
+    <string name="foundation_note">Voice, persistent memory, device control, notifications, and Gmail are planned for later phases.</string>
+    <string name="chat_empty">Your conversation with JARVIS will appear here.</string>
+    <string name="chat_user_prefix">YOU</string>
+    <string name="chat_assistant_prefix">JARVIS</string>
+    <string name="chat_processing">Contacting Gemini…</string>
+    <string name="chat_send">Send</string>
+    <string name="chat_title">CONVERSATION</string>
 </resources>

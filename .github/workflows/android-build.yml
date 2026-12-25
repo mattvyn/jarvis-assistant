@@ -35,7 +35,14 @@ jobs:
             echo "Could not find sdkmanager under $sdk_root/cmdline-tools" >&2
             exit 1
           fi
-          yes | "$sdkmanager" --licenses
+          set +e
+          yes 2>/dev/null | "$sdkmanager" --licenses
+          license_statuses=("${PIPESTATUS[@]}")
+          set -e
+          if [[ "${license_statuses[1]}" -ne 0 ]]; then
+            echo "sdkmanager --licenses failed with exit code ${license_statuses[1]}" >&2
+            exit "${license_statuses[1]}"
+          fi
           "$sdkmanager" --install \
             "platform-tools" \
             "platforms;android-36" \

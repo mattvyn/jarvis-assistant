@@ -61,6 +61,9 @@ public class MainActivity extends AppCompatActivity {
         bottomNavigation.setSelectedItemId(R.id.nav_home);
         bottomNavigation.setOnItemSelectedListener(item -> {
             int itemId = item.getItemId();
+            if (itemId == R.id.nav_home) {
+                return true;
+            }
             if (itemId == R.id.nav_memory) {
                 openPlaceholderActivity(MemoryActivity.class, getString(R.string.nav_memory));
                 return true;
@@ -69,8 +72,7 @@ public class MainActivity extends AppCompatActivity {
                 startActivity(new Intent(this, SettingsActivity.class));
                 return true;
             }
-            bottomNavigation.setSelectedItemId(R.id.nav_home);
-            return true;
+            return false;
         });
     }
 

@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">JARVIS</string>
+    <string name="nav_home">Home</string>
+    <string name="nav_memory">Memory</string>
+    <string name="nav_settings">Settings</string>
+    <string name="status_ready">System ready</string>
+    <string name="status_label">ASSISTANT STATUS</string>
+    <string name="mic_content_description">Voice input; available in a later phase</string>
+    <string name="message_hint">Enter a request</string>
+    <string name="send">Send</string>
+    <string name="history">History</string>
+    <string name="notes_tasks">Notes &amp; Tasks</string>
+    <string name="message_memory">Message Memory</string>
+    <string name="gmail">Gmail</string>
+    <string name="about">About</string>
+    <string name="foundation_placeholder">This screen is prepared for a later development phase.</string>
+    <string name="foundation_note">Phase 1 foundation is active. No AI, voice, memory, device, notification, or Gmail services are enabled yet.</string>
+</resources>

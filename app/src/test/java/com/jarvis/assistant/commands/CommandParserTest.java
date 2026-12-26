@@ -2,6 +2,9 @@ package com.jarvis.assistant.commands;
 
 import org.junit.Test;
 
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
+
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
@@ -10,11 +13,27 @@ import static org.junit.Assert.assertTrue;
 public class CommandParserTest {
     @Test
     public void parsesOnlyAllowlistedAppLaunches() {
-        AssistantCommand command = CommandParser.parse("Please open YouTube.");
+        AssistantCommand command = CommandParser.parse("open youtube");
 
         assertEquals(AssistantCommand.Type.OPEN_APP, command.getType());
         assertEquals(AssistantCommand.Target.YOUTUBE, command.getTarget());
         assertTrue(command.isSupported());
+    }
+
+    @Test
+    public void routesOpenYoutubeToDeviceCommandHandlerInsteadOfChatHandler() {
+        AtomicReference<AssistantCommand> executedCommand = new AtomicReference<>();
+        AtomicInteger chatRequests = new AtomicInteger();
+
+        AssistantRequestRouter.dispatch(
+                "open youtube",
+                executedCommand::set,
+                message -> chatRequests.incrementAndGet()
+        );
+
+        assertEquals(AssistantCommand.Type.OPEN_APP, executedCommand.get().getType());
+        assertEquals(AssistantCommand.Target.YOUTUBE, executedCommand.get().getTarget());
+        assertEquals(0, chatRequests.get());
     }
 
     @Test

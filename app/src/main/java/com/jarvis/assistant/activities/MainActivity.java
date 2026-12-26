@@ -29,8 +29,8 @@ import com.jarvis.assistant.R;
 import com.jarvis.assistant.ai.ChatErrorMapper;
 import com.jarvis.assistant.ai.GeminiManager;
 import com.jarvis.assistant.commands.AssistantCommand;
+import com.jarvis.assistant.commands.AssistantRequestRouter;
 import com.jarvis.assistant.commands.CommandExecutor;
-import com.jarvis.assistant.commands.CommandParser;
 import com.jarvis.assistant.commands.DeviceControlManager;
 import com.jarvis.assistant.memory.MemoryCandidate;
 import com.jarvis.assistant.memory.MemoryCommandParser;
@@ -325,12 +325,14 @@ public class MainActivity extends AppCompatActivity {
             return;
         }
 
-        AssistantCommand deviceCommand = CommandParser.parse(message);
-        if (deviceCommand != null) {
-            handleDeviceCommand(deviceCommand, speakResponse);
-            return;
-        }
+        AssistantRequestRouter.dispatch(
+                message,
+                command -> handleDeviceCommand(command, speakResponse),
+                chatMessage -> sendMessageToChat(chatMessage, speakResponse)
+        );
+    }
 
+    private void sendMessageToChat(@NonNull String message, boolean speakResponse) {
         sendButton.setEnabled(false);
         stopSpeechButton.setEnabled(false);
         setAssistantStatus(AppState.AssistantStatus.PROCESSING,

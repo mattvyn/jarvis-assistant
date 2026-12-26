@@ -51,6 +51,17 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
+      - name: Configure stable debug signing key
+        shell: bash
+        run: |
+          set -euo pipefail
+          install -D -m 600 ci/jarvis-debug.keystore "$HOME/.android/debug.keystore"
+          keytool -list \
+            -keystore "$HOME/.android/debug.keystore" \
+            -storetype JKS \
+            -storepass android \
+            -alias androiddebugkey >/dev/null
+
       - name: Build debug APK
         run: bash ./gradlew --no-daemon assembleDebug
 

@@ -40,4 +40,66 @@
     <string name="chat_busy">A request is already in progress. Please wait for it to finish.</string>
     <string name="chat_send">Send</string>
     <string name="chat_title">CONVERSATION</string>
+    <string name="memory_screen_title">Memory</string>
+    <string name="memory_intro">JARVIS only uses approved memories to personalize relevant replies. Add, edit, search, filter, or delete saved facts here.</string>
+    <string name="memory_add_heading">Add a memory</string>
+    <string name="memory_saved_heading">Saved memories</string>
+    <string name="memory_add_button">Save memory</string>
+    <string name="memory_key_hint">Memory key (for example, favorite color)</string>
+    <string name="memory_value_hint">Memory value</string>
+    <string name="memory_category_hint">Memory category</string>
+    <string name="memory_importance_hint">Memory importance</string>
+    <string name="memory_search_hint">Search memories</string>
+    <string name="memory_filter_hint">Filter memory category</string>
+    <string name="memory_empty">No approved memories match. Add one above or adjust the search and filter.</string>
+    <string name="memory_category_personal_context">Personal context</string>
+    <string name="memory_category_preferences">Preferences</string>
+    <string name="memory_category_education">Education</string>
+    <string name="memory_category_projects">Projects</string>
+    <string name="memory_category_behavioral_preferences">Behavioral preferences</string>
+    <string name="memory_category_tasks_goals">Tasks and goals</string>
+    <string name="memory_category_important_events">Important events</string>
+    <string name="memory_filter_all">All categories</string>
+    <string name="memory_importance_low">1 - Low</string>
+    <string name="memory_importance_below_normal">2 - Below normal</string>
+    <string name="memory_importance_normal">3 - Normal</string>
+    <string name="memory_importance_high">4 - High</string>
+    <string name="memory_importance_critical">5 - Critical</string>
+    <string name="memory_edit_save">Save changes</string>
+    <string name="memory_edit_heading">Edit approved memory</string>
+    <string name="memory_delete">Delete</string>
+    <string name="memory_delete_title">Delete this memory?</string>
+    <string name="memory_delete_confirmation">This memory will be permanently removed and will no longer be used in future replies.</string>
+    <string name="memory_explicit_save_title">Save this memory?</string>
+    <string name="memory_explicit_save_message">JARVIS will save this information only if you approve:\n\nCategory: %1$s\nKey: %2$s\nValue: %3$s</string>
+    <string name="memory_suggestion_title">JARVIS suggests saving a memory</string>
+    <string name="memory_suggestion_message">This is only a suggestion and has not been saved. Save it for future relevant conversations?\n\nCategory: %1$s\nKey: %2$s\nValue: %3$s</string>
+    <string name="memory_confirm_save">Save</string>
+    <string name="memory_cancel_save">Not now</string>
+    <string name="memory_saved">Memory saved with your approval.</string>
+    <string name="memory_updated">Memory updated.</string>
+    <string name="memory_deleted">Memory deleted.</string>
+    <string name="memory_explicit_empty">Tell JARVIS what information to remember. Nothing was saved.</string>
+    <string name="memory_invalid_input">Enter a memory key and value before saving.</string>
+    <string name="memory_save_error">JARVIS could not save that memory. Please try again.</string>
+    <string name="memory_update_error">JARVIS could not update that memory. Please try again.</string>
+    <string name="memory_delete_error">JARVIS could not delete that memory. Please try again.</string>
+    <string name="memory_retrieval_error">JARVIS could not read local memory, so no memory context was sent. Please try again.</string>
+    <string name="memory_saving">Saving approved memory…</string>
+    <string-array name="memory_categories">
+        <item>@string/memory_category_personal_context</item>
+        <item>@string/memory_category_preferences</item>
+        <item>@string/memory_category_education</item>
+        <item>@string/memory_category_projects</item>
+        <item>@string/memory_category_behavioral_preferences</item>
+        <item>@string/memory_category_tasks_goals</item>
+        <item>@string/memory_category_important_events</item>
+    </string-array>
+    <string-array name="memory_importance_levels">
+        <item>@string/memory_importance_low</item>
+        <item>@string/memory_importance_below_normal</item>
+        <item>@string/memory_importance_normal</item>
+        <item>@string/memory_importance_high</item>
+        <item>@string/memory_importance_critical</item>
+    </string-array>
 </resources>

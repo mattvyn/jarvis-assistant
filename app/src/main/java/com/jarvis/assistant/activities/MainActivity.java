@@ -28,9 +28,15 @@ import com.jarvis.assistant.BuildConfig;
 import com.jarvis.assistant.R;
 import com.jarvis.assistant.ai.ChatErrorMapper;
 import com.jarvis.assistant.ai.GeminiManager;
+import com.jarvis.assistant.memory.MemoryCandidate;
+import com.jarvis.assistant.memory.MemoryCommandParser;
+import com.jarvis.assistant.memory.MemoryItem;
+import com.jarvis.assistant.memory.MemoryRepository;
 import com.jarvis.assistant.utils.AppState;
 import com.jarvis.assistant.voice.SpeechManager;
 import com.jarvis.assistant.voice.TTSManager;
+
+import java.util.List;
 
 public class MainActivity extends AppCompatActivity {
     private static final String TAG = "JarvisGemini";
@@ -46,6 +52,7 @@ public class MainActivity extends AppCompatActivity {
     private TextInputEditText messageInput;
     private SpeechManager speechManager;
     private TTSManager ttsManager;
+    private MemoryRepository memoryRepository;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -55,6 +62,7 @@ public class MainActivity extends AppCompatActivity {
                 this::onAudioPermissionResult
         );
         setContentView(R.layout.activity_main);
+        memoryRepository = MemoryRepository.getInstance(getApplicationContext());
 
         statusText = findViewById(R.id.statusText);
         statusText.setText(AppState.getInstance().getStatusMessage());
@@ -281,6 +289,29 @@ public class MainActivity extends AppCompatActivity {
 
         appendConversationLine(getString(R.string.chat_user_prefix), message);
         messageInput.setText("");
+        MemoryCommandParser.Result saveCommand = MemoryCommandParser.parse(message);
+        if (saveCommand.isSaveCommand()) {
+            sendButton.setEnabled(true);
+            if (saveCommand.getContent().isEmpty()) {
+                setAssistantStatus(AppState.AssistantStatus.IDLE,
+                        getString(R.string.status_ready));
+                Toast.makeText(this, R.string.memory_explicit_empty, Toast.LENGTH_LONG).show();
+                return;
+            }
+            if (saveCommand.getContent().length() > 2000) {
+                setAssistantStatus(AppState.AssistantStatus.ERROR,
+                        getString(R.string.memory_save_error));
+                Toast.makeText(this, R.string.memory_save_error, Toast.LENGTH_LONG).show();
+                return;
+            }
+            MemoryCandidate candidate = MemoryCommandParser.createCandidate(
+                    saveCommand.getContent(),
+                    MemoryCandidate.SOURCE_EXPLICIT
+            );
+            showExplicitSaveConfirmation(candidate, speakResponse);
+            return;
+        }
+
         sendButton.setEnabled(false);
         stopSpeechButton.setEnabled(false);
         setAssistantStatus(AppState.AssistantStatus.PROCESSING,
@@ -288,15 +319,54 @@ public class MainActivity extends AppCompatActivity {
                         ? getString(R.string.voice_processing)
                         : getString(R.string.chat_processing));
 
+        memoryRepository.findRelevantMemories(
+                message,
+                new MemoryRepository.ResultCallback<List<MemoryItem>>() {
+                    @Override
+                    public void onSuccess(List<MemoryItem> memories) {
+                        if (isFinishing() || isDestroyed()) {
+                            return;
+                        }
+                        String memoryContext = MemoryRepository.formatMemoryContext(memories);
+                        sendMessageToGemini(message, memoryContext, speakResponse);
+                    }
+
+                    @Override
+                    public void onError(@NonNull Exception error) {
+                        if (!isFinishing() && !isDestroyed()) {
+                            showChatFailure(
+                                    sendButton,
+                                    getString(R.string.memory_retrieval_error)
+                            );
+                        }
+                    }
+                }
+        );
+    }
+
+    private void sendMessageToGemini(
+            @NonNull String message,
+            @NonNull String memoryContext,
+            boolean speakResponse
+    ) {
         try {
-            GeminiManager.getInstance().sendMessage(message, new GeminiManager.Callback() {
+            GeminiManager.getInstance().sendMessage(
+                    message,
+                    memoryContext,
+                    new GeminiManager.Callback() {
                 @Override
-                public void onSuccess(@NonNull String response) {
+                public void onSuccess(
+                        @NonNull String response,
+                        @Nullable MemoryCandidate suggestion
+                ) {
                     if (isFinishing() || isDestroyed()) {
                         return;
                     }
                     sendButton.setEnabled(true);
                     appendConversationLine(getString(R.string.chat_assistant_prefix), response);
+                    if (suggestion != null) {
+                        showMemorySuggestionConfirmation(suggestion);
+                    }
                     if (speakResponse) {
                         speakResponse(response);
                     } else {
@@ -326,6 +396,90 @@ public class MainActivity extends AppCompatActivity {
             }
             showChatFailure(sendButton, ChatErrorMapper.toUserMessage(error));
         }
+    }
+
+    private void showExplicitSaveConfirmation(
+            @NonNull MemoryCandidate candidate,
+            boolean speakConfirmation
+    ) {
+        String details = getString(
+                R.string.memory_explicit_save_message,
+                getString(candidate.getCategory().getLabelResource()),
+                candidate.getMemoryKey(),
+                candidate.getMemoryValue()
+        );
+        setAssistantStatus(AppState.AssistantStatus.IDLE, getString(R.string.status_ready));
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.memory_explicit_save_title)
+                .setMessage(details)
+                .setNegativeButton(R.string.memory_cancel_save, (dialog, which) ->
+                        setAssistantStatus(AppState.AssistantStatus.IDLE,
+                                getString(R.string.status_ready)))
+                .setPositiveButton(R.string.memory_confirm_save, (dialog, which) ->
+                        saveApprovedMemory(candidate, speakConfirmation))
+                .show();
+    }
+
+    private void showMemorySuggestionConfirmation(@NonNull MemoryCandidate suggestion) {
+        String details = getString(
+                R.string.memory_suggestion_message,
+                getString(suggestion.getCategory().getLabelResource()),
+                suggestion.getMemoryKey(),
+                suggestion.getMemoryValue()
+        );
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.memory_suggestion_title)
+                .setMessage(details)
+                .setNegativeButton(R.string.memory_cancel_save, null)
+                .setPositiveButton(R.string.memory_confirm_save, (dialog, which) ->
+                        saveApprovedMemory(suggestion, false))
+                .show();
+    }
+
+    private void saveApprovedMemory(
+            @NonNull MemoryCandidate candidate,
+            boolean speakConfirmation
+    ) {
+        setAssistantStatus(AppState.AssistantStatus.PROCESSING,
+                getString(R.string.memory_saving));
+        memoryRepository.saveApprovedMemory(
+                candidate,
+                new MemoryRepository.ResultCallback<Long>() {
+                    @Override
+                    public void onSuccess(Long id) {
+                        if (isFinishing() || isDestroyed()) {
+                            return;
+                        }
+                        appendConversationLine(
+                                getString(R.string.chat_assistant_prefix),
+                                getString(R.string.memory_saved)
+                        );
+                        if (speakConfirmation && ttsManager != null) {
+                            if (ttsManager.speak(getString(R.string.memory_saved))) {
+                                stopSpeechButton.setEnabled(ttsManager.isSpeaking());
+                            } else {
+                                setAssistantStatus(AppState.AssistantStatus.IDLE,
+                                        getString(R.string.status_ready));
+                            }
+                        } else {
+                            setAssistantStatus(AppState.AssistantStatus.IDLE,
+                                    getString(R.string.status_ready));
+                        }
+                        Toast.makeText(
+                                MainActivity.this,
+                                R.string.memory_saved,
+                                Toast.LENGTH_SHORT
+                        ).show();
+                    }
+
+                    @Override
+                    public void onError(@NonNull Exception error) {
+                        if (!isFinishing() && !isDestroyed()) {
+                            showVoiceError(getString(R.string.memory_save_error));
+                        }
+                    }
+                }
+        );
     }
 
     private void speakResponse(@NonNull String response) {

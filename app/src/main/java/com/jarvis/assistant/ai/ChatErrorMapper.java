@@ -30,9 +30,34 @@ public final class ChatErrorMapper {
         return containsAny(normalized, "429", "resource_exhausted", "quota", "rate limit");
     }
 
+    public static boolean isTimeoutError(@NonNull Throwable error) {
+        Set<Throwable> seen = Collections.newSetFromMap(new IdentityHashMap<>());
+        Throwable current = error;
+        while (current != null && seen.add(current)) {
+            if (current instanceof TimeoutException || current instanceof SocketTimeoutException) {
+                return true;
+            }
+            String message = current.getMessage();
+            if (message != null) {
+                String normalized = message.toLowerCase(Locale.ROOT);
+                if (containsAny(normalized, "timeout", "timed out", "time out")) {
+                    return true;
+                }
+            }
+            current = current.getCause();
+        }
+        return false;
+    }
+
     @NonNull
     public static String allFreeTierModelsRateLimitedMessage() {
         return "All free-tier Gemini models are currently rate-limited or out of quota. "
+                + "Please wait a little and try again.";
+    }
+
+    @NonNull
+    public static String allFreeTierModelsUnavailableMessage() {
+        return "All free-tier Gemini models are currently unavailable or timing out. "
                 + "Please wait a little and try again.";
     }
 

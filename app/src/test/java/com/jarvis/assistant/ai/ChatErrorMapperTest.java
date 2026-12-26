@@ -34,14 +34,29 @@ public class ChatErrorMapperTest {
 
     @Test
     public void mapsGeminiRequestTimeoutToNetworkGuidance() {
-        String message = ChatErrorMapper.toUserMessage(
-                new TimeoutException("Gemini request timed out")
-        );
+        TimeoutException error = new TimeoutException("Timed out");
+        String message = ChatErrorMapper.toUserMessage(error);
 
         assertTrue(message.contains("Check your internet connection"));
-        assertFalse(ChatErrorMapper.isQuotaError(
-                new TimeoutException("Gemini request timed out")
-        ));
+        assertTrue(ChatErrorMapper.isTimeoutError(error));
+        assertFalse(ChatErrorMapper.isQuotaError(error));
+    }
+
+    @Test
+    public void recognizesWrappedTimeoutFutureErrorsAsFallbackEligible() {
+        RuntimeException error = new RuntimeException(
+                "Request did not complete",
+                new TimeoutException("Timed out")
+        );
+
+        assertTrue(ChatErrorMapper.isTimeoutError(error));
+    }
+
+    @Test
+    public void doesNotFallbackForNonTimeoutNetworkFailures() {
+        IOException error = new IOException("Network is unreachable");
+
+        assertFalse(ChatErrorMapper.isTimeoutError(error));
     }
 
     @Test

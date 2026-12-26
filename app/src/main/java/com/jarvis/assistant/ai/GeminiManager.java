@@ -32,6 +32,7 @@ import java.util.concurrent.TimeUnit;
 public final class GeminiManager {
     private static final String TAG = "JarvisGemini";
     private static final int REQUEST_TIMEOUT_SECONDS = 40;
+    private static final int FALLBACK_REQUEST_TIMEOUT_SECONDS = 15;
     private static final ScheduledExecutorService TIMEOUT_EXECUTOR =
             Executors.newSingleThreadScheduledExecutor(runnable -> {
                 Thread thread = new Thread(runnable, "jarvis-gemini-timeouts");
@@ -167,6 +168,7 @@ public final class GeminiManager {
                 requestMessage,
                 messageText,
                 requestGeneration,
+                new FallbackProgress(),
                 callback
         );
     }
@@ -178,15 +180,19 @@ public final class GeminiManager {
             @NonNull Content requestMessage,
             @NonNull String originalUserText,
             long requestGeneration,
+            @NonNull FallbackProgress fallbackProgress,
             @NonNull Callback callback
     ) {
         ModelClient modelClient = models.get(modelIndex);
         try {
             ChatFutures chat = modelClient.model.startChat(history);
+            int timeoutSeconds = modelIndex == 0
+                    ? REQUEST_TIMEOUT_SECONDS
+                    : FALLBACK_REQUEST_TIMEOUT_SECONDS;
             ListenableFuture<GenerateContentResponse> responseFuture =
                     Futures.withTimeout(
                             chat.sendMessage(requestMessage),
-                            REQUEST_TIMEOUT_SECONDS,
+                            timeoutSeconds,
                             TimeUnit.SECONDS,
                             TIMEOUT_EXECUTOR
                     );
@@ -252,6 +258,7 @@ public final class GeminiManager {
                             requestMessage,
                             originalUserText,
                             requestGeneration,
+                            fallbackProgress,
                             callback
                     );
                 }
@@ -265,6 +272,7 @@ public final class GeminiManager {
                     requestMessage,
                     originalUserText,
                     requestGeneration,
+                    fallbackProgress,
                     callback
             );
         }
@@ -278,11 +286,15 @@ public final class GeminiManager {
             @NonNull Content requestMessage,
             @NonNull String originalUserText,
             long requestGeneration,
+            @NonNull FallbackProgress fallbackProgress,
             @NonNull Callback callback
     ) {
         ModelClient failedModel = models.get(modelIndex);
         logFailure(failedModel.modelName, error);
-        if (!ChatErrorMapper.isQuotaError(error)) {
+        boolean quotaError = ChatErrorMapper.isQuotaError(error);
+        boolean timeoutError = ChatErrorMapper.isTimeoutError(error);
+        fallbackProgress.timeoutEncountered |= timeoutError;
+        if (!quotaError && !timeoutError) {
             finishRequest();
             callback.onFailure(ChatErrorMapper.toUserMessage(error));
             return;
@@ -291,8 +303,8 @@ public final class GeminiManager {
         int nextModelIndex = modelIndex + 1;
         if (nextModelIndex < models.size()) {
             if (BuildConfig.DEBUG) {
-                Log.w(TAG, failedModel.modelName
-                        + " reached its free-tier quota; trying "
+                String reason = quotaError ? "reached its free-tier quota" : "timed out";
+                Log.w(TAG, failedModel.modelName + " " + reason + "; trying "
                         + models.get(nextModelIndex).modelName);
             }
             sendWithFallback(
@@ -302,13 +314,16 @@ public final class GeminiManager {
                     requestMessage,
                     originalUserText,
                     requestGeneration,
+                    fallbackProgress,
                     callback
             );
             return;
         }
 
         finishRequest();
-        callback.onFailure(ChatErrorMapper.allFreeTierModelsRateLimitedMessage());
+        callback.onFailure(fallbackProgress.timeoutEncountered
+                ? ChatErrorMapper.allFreeTierModelsUnavailableMessage()
+                : ChatErrorMapper.allFreeTierModelsRateLimitedMessage());
     }
 
     private static void logFailure(@NonNull String modelName, @NonNull Throwable error) {
@@ -321,6 +336,10 @@ public final class GeminiManager {
         synchronized (lock) {
             requestInProgress = false;
         }
+    }
+
+    private static final class FallbackProgress {
+        private boolean timeoutEncountered;
     }
 
     public interface Callback {

@@ -52,13 +52,13 @@ public final class GeminiManager {
                     + "access, or live internet search.";
     private static final int MAX_CONTEXT_MESSAGES = 20;
 
-    private static final GeminiManager INSTANCE = new GeminiManager();
-
     private final Object lock = new Object();
     private final ArrayList<Content> successfulConversation = new ArrayList<>();
     private final Executor mainExecutor;
     private final GenerativeModelFutures model;
     private boolean requestInProgress;
+    private long conversationGeneration;
+    private static volatile GeminiManager instance;
 
     private GeminiManager() {
         Handler mainHandler = new Handler(Looper.getMainLooper());
@@ -82,7 +82,27 @@ public final class GeminiManager {
 
     @NonNull
     public static GeminiManager getInstance() {
-        return INSTANCE;
+        GeminiManager result = instance;
+        if (result == null) {
+            synchronized (GeminiManager.class) {
+                result = instance;
+                if (result == null) {
+                    result = new GeminiManager();
+                    instance = result;
+                }
+            }
+        }
+        return result;
+    }
+
+    public static void clearHistoryAfterMemoryChange() {
+        GeminiManager current = instance;
+        if (current != null) {
+            synchronized (current.lock) {
+                current.successfulConversation.clear();
+                current.conversationGeneration++;
+            }
+        }
     }
 
     public void sendMessage(
@@ -96,6 +116,7 @@ public final class GeminiManager {
         }
 
         List<Content> history;
+        long requestGeneration;
         synchronized (lock) {
             if (requestInProgress) {
                 mainExecutor.execute(callback::onBusy);
@@ -103,6 +124,7 @@ public final class GeminiManager {
             }
             requestInProgress = true;
             history = new ArrayList<>(successfulConversation);
+            requestGeneration = conversationGeneration;
         }
 
         Content userMessage = new Content.Builder()
@@ -144,13 +166,15 @@ public final class GeminiManager {
                     }
 
                     synchronized (lock) {
-                        successfulConversation.add(userMessage);
-                        successfulConversation.add(new Content.Builder()
-                                .setRole("model")
-                                .addText(responseText)
-                                .build());
-                        while (successfulConversation.size() > MAX_CONTEXT_MESSAGES) {
-                            successfulConversation.remove(0);
+                        if (requestGeneration == conversationGeneration) {
+                            successfulConversation.add(userMessage);
+                            successfulConversation.add(new Content.Builder()
+                                    .setRole("model")
+                                    .addText(responseText)
+                                    .build());
+                            while (successfulConversation.size() > MAX_CONTEXT_MESSAGES) {
+                                successfulConversation.remove(0);
+                            }
                         }
                         requestInProgress = false;
                     }

@@ -27,6 +27,7 @@ import com.google.android.material.button.MaterialButton;
 import com.google.android.material.card.MaterialCardView;
 import com.google.android.material.textfield.TextInputEditText;
 import com.jarvis.assistant.R;
+import com.jarvis.assistant.ai.GeminiManager;
 import com.jarvis.assistant.memory.MemoryCandidate;
 import com.jarvis.assistant.memory.MemoryCategory;
 import com.jarvis.assistant.memory.MemoryItem;
@@ -122,6 +123,7 @@ public class MemoryActivity extends AppCompatActivity {
                 if (isFinishing() || isDestroyed()) {
                     return;
                 }
+                GeminiManager.clearHistoryAfterMemoryChange();
                 keyInput.setText("");
                 valueInput.setText("");
                 addButton.setEnabled(true);
@@ -250,6 +252,7 @@ public class MemoryActivity extends AppCompatActivity {
                         @Override
                         public void onSuccess(Void ignored) {
                             if (!isFinishing() && !isDestroyed()) {
+                                GeminiManager.clearHistoryAfterMemoryChange();
                                 Toast.makeText(
                                         MemoryActivity.this,
                                         R.string.memory_updated,
@@ -285,6 +288,7 @@ public class MemoryActivity extends AppCompatActivity {
                                 @Override
                                 public void onSuccess(Void ignored) {
                                     if (!isFinishing() && !isDestroyed()) {
+                                        GeminiManager.clearHistoryAfterMemoryChange();
                                         Toast.makeText(
                                                 MemoryActivity.this,
                                                 R.string.memory_deleted,

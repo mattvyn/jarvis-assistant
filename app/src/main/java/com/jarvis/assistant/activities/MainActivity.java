@@ -450,6 +450,7 @@ public class MainActivity extends AppCompatActivity {
                         if (isFinishing() || isDestroyed()) {
                             return;
                         }
+                        GeminiManager.clearHistoryAfterMemoryChange();
                         appendConversationLine(
                                 getString(R.string.chat_assistant_prefix),
                                 getString(R.string.memory_saved)

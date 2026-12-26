@@ -6,7 +6,24 @@
     <string name="nav_settings">Settings</string>
     <string name="status_ready">System ready</string>
     <string name="status_label">ASSISTANT STATUS</string>
-    <string name="mic_content_description">Voice input; available in a later phase</string>
+    <string name="mic_content_description">Start voice input</string>
+    <string name="mic_cancel_content_description">Stop listening</string>
+    <string name="stop_speech">Stop</string>
+    <string name="stop_speech_content_description">Stop speaking</string>
+    <string name="voice_permission_title">Allow voice input?</string>
+    <string name="voice_permission_explanation">JARVIS uses the microphone only after you tap the mic button, to recognize that request. It does not listen in the background. You can continue using text chat without microphone access.</string>
+    <string name="voice_permission_continue">Continue</string>
+    <string name="voice_permission_denied">Microphone permission was denied. You can keep using text chat, or enable microphone access in app settings to use voice.</string>
+    <string name="voice_settings">Open settings</string>
+    <string name="voice_recognition_unavailable">Speech recognition is unavailable on this device. You can still type your request.</string>
+    <string name="voice_listening">Listening… Speak now.</string>
+    <string name="voice_processing">Processing recognized speech…</string>
+    <string name="voice_no_match">I could not catch that. Tap the mic and try again, or type your request.</string>
+    <string name="voice_service_error">Speech recognition stopped unexpectedly. You can try again or type your request.</string>
+    <string name="voice_network_error">The speech recognition service could not connect. Check your connection or type your request.</string>
+    <string name="voice_busy_error">Speech recognition is busy. Wait a moment and try again, or type your request.</string>
+    <string name="voice_tts_unavailable">The response is shown above, but text-to-speech is unavailable on this device.</string>
+    <string name="voice_speaking">Speaking response… Tap Stop to interrupt.</string>
     <string name="message_hint">Enter a request</string>
     <string name="send">Send</string>
     <string name="history">History</string>
@@ -20,6 +37,7 @@
     <string name="chat_user_prefix">YOU</string>
     <string name="chat_assistant_prefix">JARVIS</string>
     <string name="chat_processing">Contacting Gemini…</string>
+    <string name="chat_busy">A request is already in progress. Please wait for it to finish.</string>
     <string name="chat_send">Send</string>
     <string name="chat_title">CONVERSATION</string>
 </resources>

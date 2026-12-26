@@ -55,6 +55,21 @@
         app:layout_constraintTop_toTopOf="@id/assistantCore" />
 
     <com.google.android.material.button.MaterialButton
+        android:id="@+id/stopSpeechButton"
+        style="@style/Widget.Material3.Button.TonalButton"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginEnd="16dp"
+        android:contentDescription="@string/stop_speech_content_description"
+        android:enabled="false"
+        android:text="@string/stop_speech"
+        app:icon="@drawable/ic_stop"
+        app:iconTint="@color/jarvis_error"
+        app:layout_constraintBottom_toBottomOf="@id/assistantCore"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintTop_toTopOf="@id/assistantCore" />
+
+    <com.google.android.material.button.MaterialButton
         android:id="@+id/historyButton"
         style="@style/Widget.Material3.Button.TonalButton"
         android:layout_width="0dp"

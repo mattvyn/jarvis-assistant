@@ -13,7 +13,7 @@ import java.util.regex.Pattern;
 
 public final class MemorySuggestionParser {
     private static final Pattern SUGGESTION_BLOCK = Pattern.compile(
-            "<jarvis_memory_suggestion>\\s*(\\{.*?})\\s*</jarvis_memory_suggestion>",
+            "<jarvis_memory_suggestion>\\s*(\\{.*?\\})\\s*</jarvis_memory_suggestion>",
             Pattern.CASE_INSENSITIVE | Pattern.DOTALL
     );
     private static final int MAX_KEY_LENGTH = 80;

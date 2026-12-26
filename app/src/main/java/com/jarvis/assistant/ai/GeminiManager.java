@@ -8,7 +8,6 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.jarvis.assistant.BuildConfig;
-import com.jarvis.assistant.memory.MemoryCandidate;
 import com.google.common.util.concurrent.FutureCallback;
 import com.google.common.util.concurrent.Futures;
 import com.google.common.util.concurrent.ListenableFuture;
@@ -20,6 +19,7 @@ import com.google.firebase.ai.type.Content;
 import com.google.firebase.ai.type.GenerateContentResponse;
 import com.google.firebase.ai.type.GenerativeBackend;
 import com.google.firebase.ai.type.RequestOptions;
+import com.jarvis.assistant.memory.MemoryCandidate;
 import com.jarvis.assistant.memory.MemorySuggestionParser;
 
 import java.util.ArrayList;
@@ -28,7 +28,12 @@ import java.util.concurrent.Executor;
 
 public final class GeminiManager {
     private static final String TAG = "JarvisGemini";
-    private static final String MODEL_NAME = "gemini-4-hydrogen";
+    public static final String PRIMARY_MODEL_NAME = "gemini-4-hydrogen";
+    private static final String[] MODEL_CHAIN = {
+            PRIMARY_MODEL_NAME,
+            "gemini-3.8-flash",
+            "gemini-3.5-flash-lite"
+    };
     private static final String SYSTEM_INSTRUCTION =
             "You are JARVIS, a capable, composed, and courteous personal AI assistant. "
                     + "Be clear, practical, and concise, with a subtle, professional wit when appropriate. "
@@ -55,7 +60,7 @@ public final class GeminiManager {
     private final Object lock = new Object();
     private final ArrayList<Content> successfulConversation = new ArrayList<>();
     private final Executor mainExecutor;
-    private final GenerativeModelFutures model;
+    private final List<ModelClient> models;
     private boolean requestInProgress;
     private long conversationGeneration;
     private static volatile GeminiManager instance;
@@ -67,9 +72,11 @@ public final class GeminiManager {
         Content systemInstruction = new Content.Builder()
                 .addText(SYSTEM_INSTRUCTION)
                 .build();
-        GenerativeModel generativeModel = FirebaseAI.getInstance(GenerativeBackend.googleAI())
-                .generativeModel(
-                        MODEL_NAME,
+        FirebaseAI firebaseAI = FirebaseAI.getInstance(GenerativeBackend.googleAI());
+        models = new ArrayList<>(MODEL_CHAIN.length);
+        for (String modelName : MODEL_CHAIN) {
+            GenerativeModel generativeModel = firebaseAI.generativeModel(
+                        modelName,
                         null,
                         null,
                         null,
@@ -77,7 +84,11 @@ public final class GeminiManager {
                         systemInstruction,
                         new RequestOptions()
                 );
-        model = GenerativeModelFutures.from(generativeModel);
+            models.add(new ModelClient(
+                    modelName,
+                    GenerativeModelFutures.from(generativeModel)
+            ));
+        }
     }
 
     @NonNull
@@ -139,8 +150,29 @@ public final class GeminiManager {
                 .addText(requestText)
                 .build();
 
+        sendWithFallback(
+                0,
+                history,
+                userMessage,
+                requestMessage,
+                messageText,
+                requestGeneration,
+                callback
+        );
+    }
+
+    private void sendWithFallback(
+            int modelIndex,
+            @NonNull List<Content> history,
+            @NonNull Content historyUserMessage,
+            @NonNull Content requestMessage,
+            @NonNull String originalUserText,
+            long requestGeneration,
+            @NonNull Callback callback
+    ) {
+        ModelClient modelClient = models.get(modelIndex);
         try {
-            ChatFutures chat = model.startChat(history);
+            ChatFutures chat = modelClient.model.startChat(history);
             ListenableFuture<GenerateContentResponse> responseFuture =
                     chat.sendMessage(requestMessage);
             Futures.addCallback(responseFuture, new FutureCallback<GenerateContentResponse>() {
@@ -155,7 +187,7 @@ public final class GeminiManager {
                         return;
                     }
                     MemorySuggestionParser.Result parsedResponse =
-                            MemorySuggestionParser.parse(modelResponse, messageText);
+                            MemorySuggestionParser.parse(modelResponse, originalUserText);
                     String responseText = parsedResponse.getVisibleResponse();
                     if (responseText.isEmpty()) {
                         finishRequest();
@@ -167,7 +199,7 @@ public final class GeminiManager {
 
                     synchronized (lock) {
                         if (requestGeneration == conversationGeneration) {
-                            successfulConversation.add(userMessage);
+                            successfulConversation.add(historyUserMessage);
                             successfulConversation.add(new Content.Builder()
                                     .setRole("model")
                                     .addText(responseText)
@@ -178,26 +210,85 @@ public final class GeminiManager {
                         }
                         requestInProgress = false;
                     }
-                    callback.onSuccess(responseText, parsedResponse.getSuggestion());
+                    callback.onSuccess(
+                            responseText,
+                            parsedResponse.getSuggestion(),
+                            modelClient.modelName
+                    );
                 }
 
                 @Override
                 public void onFailure(@NonNull Throwable error) {
-                    finishRequest();
-                    logFailure(error);
-                    callback.onFailure(ChatErrorMapper.toUserMessage(error));
+                    handleModelFailure(
+                            modelIndex,
+                            error,
+                            history,
+                            historyUserMessage,
+                            requestMessage,
+                            originalUserText,
+                            requestGeneration,
+                            callback
+                    );
                 }
             }, mainExecutor);
         } catch (RuntimeException error) {
-            finishRequest();
-            logFailure(error);
-            callback.onFailure(ChatErrorMapper.toUserMessage(error));
+            handleModelFailure(
+                    modelIndex,
+                    error,
+                    history,
+                    historyUserMessage,
+                    requestMessage,
+                    originalUserText,
+                    requestGeneration,
+                    callback
+            );
         }
     }
 
-    private static void logFailure(@NonNull Throwable error) {
+    private void handleModelFailure(
+            int modelIndex,
+            @NonNull Throwable error,
+            @NonNull List<Content> history,
+            @NonNull Content historyUserMessage,
+            @NonNull Content requestMessage,
+            @NonNull String originalUserText,
+            long requestGeneration,
+            @NonNull Callback callback
+    ) {
+        ModelClient failedModel = models.get(modelIndex);
+        logFailure(failedModel.modelName, error);
+        if (!ChatErrorMapper.isQuotaError(error)) {
+            finishRequest();
+            callback.onFailure(ChatErrorMapper.toUserMessage(error));
+            return;
+        }
+
+        int nextModelIndex = modelIndex + 1;
+        if (nextModelIndex < models.size()) {
+            if (BuildConfig.DEBUG) {
+                Log.w(TAG, failedModel.modelName
+                        + " reached its free-tier quota; trying "
+                        + models.get(nextModelIndex).modelName);
+            }
+            sendWithFallback(
+                    nextModelIndex,
+                    history,
+                    historyUserMessage,
+                    requestMessage,
+                    originalUserText,
+                    requestGeneration,
+                    callback
+            );
+            return;
+        }
+
+        finishRequest();
+        callback.onFailure(ChatErrorMapper.allFreeTierModelsRateLimitedMessage());
+    }
+
+    private static void logFailure(@NonNull String modelName, @NonNull Throwable error) {
         if (BuildConfig.DEBUG) {
-            Log.e(TAG, "Firebase AI Logic request failed", error);
+            Log.e(TAG, "Firebase AI Logic request failed for " + modelName, error);
         }
     }
 
@@ -210,11 +301,25 @@ public final class GeminiManager {
     public interface Callback {
         void onSuccess(
                 @NonNull String response,
-                @Nullable MemoryCandidate suggestion
+                @Nullable MemoryCandidate suggestion,
+                @NonNull String modelName
         );
 
         void onFailure(@NonNull String userMessage);
 
         void onBusy();
+    }
+
+    private static final class ModelClient {
+        private final String modelName;
+        private final GenerativeModelFutures model;
+
+        private ModelClient(
+                @NonNull String modelName,
+                @NonNull GenerativeModelFutures model
+        ) {
+            this.modelName = modelName;
+            this.model = model;
+        }
     }
 }

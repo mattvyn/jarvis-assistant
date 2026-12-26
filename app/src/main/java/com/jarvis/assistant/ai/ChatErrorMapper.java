@@ -15,6 +15,26 @@ public final class ChatErrorMapper {
     private ChatErrorMapper() {
     }
 
+    public static boolean isQuotaError(@NonNull Throwable error) {
+        StringBuilder details = new StringBuilder();
+        Set<Throwable> seen = Collections.newSetFromMap(new IdentityHashMap<>());
+        Throwable current = error;
+        while (current != null && seen.add(current)) {
+            if (current.getMessage() != null) {
+                details.append(' ').append(current.getMessage());
+            }
+            current = current.getCause();
+        }
+        String normalized = details.toString().toLowerCase(Locale.ROOT);
+        return containsAny(normalized, "429", "resource_exhausted", "quota", "rate limit");
+    }
+
+    @NonNull
+    public static String allFreeTierModelsRateLimitedMessage() {
+        return "All free-tier Gemini models are currently rate-limited or out of quota. "
+                + "Please wait a little and try again.";
+    }
+
     @NonNull
     public static String toUserMessage(@NonNull Throwable error) {
         StringBuilder details = new StringBuilder();
@@ -35,7 +55,7 @@ public final class ChatErrorMapper {
         }
 
         String normalized = details.toString().toLowerCase(Locale.ROOT);
-        if (containsAny(normalized, "429", "resource_exhausted", "quota", "rate limit")) {
+        if (isQuotaError(error)) {
             return "Gemini is busy or the free-tier request limit has been reached. "
                     + "Please wait a little and try again.";
         }

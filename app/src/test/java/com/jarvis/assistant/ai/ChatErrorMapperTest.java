@@ -5,25 +5,44 @@ import org.junit.Test;
 import java.io.IOException;
 import java.net.UnknownHostException;
 
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 public class ChatErrorMapperTest {
     @Test
     public void mapsQuotaErrorsToRetryGuidance() {
-        String message = ChatErrorMapper.toUserMessage(
-                new IllegalStateException("RESOURCE_EXHAUSTED: quota exceeded")
-        );
+        IllegalStateException error =
+                new IllegalStateException("RESOURCE_EXHAUSTED: quota exceeded");
+        String message = ChatErrorMapper.toUserMessage(error);
 
         assertTrue(message.contains("free-tier request limit"));
+        assertTrue(ChatErrorMapper.isQuotaError(error));
     }
 
     @Test
     public void mapsNetworkErrorsWithoutInventingAResponse() {
-        String message = ChatErrorMapper.toUserMessage(
-                new IOException("Request failed", new UnknownHostException("host unavailable"))
+        IOException error = new IOException(
+                "Request failed",
+                new UnknownHostException("host unavailable")
         );
+        String message = ChatErrorMapper.toUserMessage(error);
 
         assertTrue(message.contains("Check your internet connection"));
+        assertFalse(ChatErrorMapper.isQuotaError(error));
+    }
+
+    @Test
+    public void recognizesHttp429AsAQuotaError() {
+        assertTrue(ChatErrorMapper.isQuotaError(
+                new IllegalStateException("HTTP 429 Too Many Requests")
+        ));
+    }
+
+    @Test
+    public void doesNotTreatAppCheckErrorsAsQuotaErrors() {
+        assertFalse(ChatErrorMapper.isQuotaError(
+                new IllegalStateException("App Check token rejected")
+        ));
     }
 
     @Test

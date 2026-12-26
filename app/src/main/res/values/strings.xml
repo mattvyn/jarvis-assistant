@@ -38,6 +38,7 @@
     <string name="chat_assistant_prefix">JARVIS</string>
     <string name="chat_processing">Contacting Gemini…</string>
     <string name="chat_busy">A request is already in progress. Please wait for it to finish.</string>
+    <string name="chat_fallback_model_used">The primary model was rate-limited; JARVIS replied with %1$s.</string>
     <string name="chat_send">Send</string>
     <string name="chat_title">CONVERSATION</string>
     <string name="memory_screen_title">Memory</string>

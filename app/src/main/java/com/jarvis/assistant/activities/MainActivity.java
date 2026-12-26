@@ -357,10 +357,18 @@ public class MainActivity extends AppCompatActivity {
                 @Override
                 public void onSuccess(
                         @NonNull String response,
-                        @Nullable MemoryCandidate suggestion
+                        @Nullable MemoryCandidate suggestion,
+                        @NonNull String modelName
                 ) {
                     if (isFinishing() || isDestroyed()) {
                         return;
+                    }
+                    if (!GeminiManager.PRIMARY_MODEL_NAME.equals(modelName)) {
+                        Toast.makeText(
+                                MainActivity.this,
+                                getString(R.string.chat_fallback_model_used, modelName),
+                                Toast.LENGTH_SHORT
+                        ).show();
                     }
                     sendButton.setEnabled(true);
                     appendConversationLine(getString(R.string.chat_assistant_prefix), response);

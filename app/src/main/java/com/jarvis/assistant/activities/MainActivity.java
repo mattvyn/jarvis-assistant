@@ -28,6 +28,10 @@ import com.jarvis.assistant.BuildConfig;
 import com.jarvis.assistant.R;
 import com.jarvis.assistant.ai.ChatErrorMapper;
 import com.jarvis.assistant.ai.GeminiManager;
+import com.jarvis.assistant.commands.AssistantCommand;
+import com.jarvis.assistant.commands.CommandExecutor;
+import com.jarvis.assistant.commands.CommandParser;
+import com.jarvis.assistant.commands.DeviceControlManager;
 import com.jarvis.assistant.memory.MemoryCandidate;
 import com.jarvis.assistant.memory.MemoryCommandParser;
 import com.jarvis.assistant.memory.MemoryItem;
@@ -53,6 +57,9 @@ public class MainActivity extends AppCompatActivity {
     private SpeechManager speechManager;
     private TTSManager ttsManager;
     private MemoryRepository memoryRepository;
+    private DeviceControlManager deviceControlManager;
+    private CommandExecutor commandExecutor;
+    private boolean deviceCommandInProgress;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -63,6 +70,8 @@ public class MainActivity extends AppCompatActivity {
         );
         setContentView(R.layout.activity_main);
         memoryRepository = MemoryRepository.getInstance(getApplicationContext());
+        deviceControlManager = new DeviceControlManager(getApplicationContext());
+        commandExecutor = new CommandExecutor(getApplicationContext(), deviceControlManager);
 
         statusText = findViewById(R.id.statusText);
         statusText.setText(AppState.getInstance().getStatusMessage());
@@ -280,6 +289,10 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void submitMessage(@NonNull String message, boolean speakResponse) {
+        if (deviceCommandInProgress) {
+            showVoiceError(getString(R.string.device_action_in_progress));
+            return;
+        }
         if (speechManager != null && speechManager.isListening()) {
             speechManager.cancel();
         }
@@ -309,6 +322,12 @@ public class MainActivity extends AppCompatActivity {
                     MemoryCandidate.SOURCE_EXPLICIT
             );
             showExplicitSaveConfirmation(candidate, speakResponse);
+            return;
+        }
+
+        AssistantCommand deviceCommand = CommandParser.parse(message);
+        if (deviceCommand != null) {
+            handleDeviceCommand(deviceCommand, speakResponse);
             return;
         }
 
@@ -342,6 +361,85 @@ public class MainActivity extends AppCompatActivity {
                     }
                 }
         );
+    }
+
+    private void handleDeviceCommand(
+            @NonNull AssistantCommand command,
+            boolean speakResponse
+    ) {
+        deviceCommandInProgress = true;
+        sendButton.setEnabled(false);
+        micButton.setEnabled(false);
+        stopSpeechButton.setEnabled(false);
+        setAssistantStatus(
+                AppState.AssistantStatus.PROCESSING,
+                getString(R.string.device_action_processing)
+        );
+
+        if (!command.isSupported()) {
+            completeDeviceCommand(
+                    false,
+                    getString(R.string.device_action_unsupported),
+                    speakResponse,
+                    false
+            );
+            return;
+        }
+        if (!command.requiresConfirmation()) {
+            executeDeviceCommand(command, speakResponse);
+            return;
+        }
+
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.device_confirmation_title)
+                .setMessage(getString(
+                        R.string.device_confirmation_message,
+                        command.getConfirmationDescription()
+                ))
+                .setNegativeButton(R.string.device_confirmation_cancel, (dialog, which) ->
+                        completeDeviceCommand(
+                                false,
+                                getString(R.string.device_action_cancelled),
+                                speakResponse,
+                                true
+                        ))
+                .setPositiveButton(R.string.device_confirmation_allow, (dialog, which) ->
+                        executeDeviceCommand(command, speakResponse))
+                .setCancelable(false)
+                .show();
+    }
+
+    private void executeDeviceCommand(
+            @NonNull AssistantCommand command,
+            boolean speakResponse
+    ) {
+        commandExecutor.execute(command, (success, message) ->
+                completeDeviceCommand(success, message, speakResponse, false));
+    }
+
+    private void completeDeviceCommand(
+            boolean success,
+            @NonNull String message,
+            boolean speakResponse,
+            boolean cancelled
+    ) {
+        if (isFinishing() || isDestroyed()) {
+            return;
+        }
+        deviceCommandInProgress = false;
+        sendButton.setEnabled(true);
+        micButton.setEnabled(true);
+        stopSpeechButton.setEnabled(false);
+        appendConversationLine(getString(R.string.chat_assistant_prefix), message);
+        if (success || cancelled) {
+            setAssistantStatus(AppState.AssistantStatus.IDLE, getString(R.string.status_ready));
+        } else {
+            setAssistantStatus(AppState.AssistantStatus.ERROR, message);
+            Toast.makeText(this, message, Toast.LENGTH_LONG).show();
+        }
+        if (speakResponse) {
+            speakResponse(message);
+        }
     }
 
     private void sendMessageToGemini(
@@ -568,6 +666,10 @@ public class MainActivity extends AppCompatActivity {
 
     @Override
     protected void onDestroy() {
+        if (deviceControlManager != null) {
+            deviceControlManager.release();
+            deviceControlManager = null;
+        }
         if (speechManager != null) {
             speechManager.destroy();
             speechManager = null;

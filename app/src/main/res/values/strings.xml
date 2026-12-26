@@ -87,6 +87,37 @@
     <string name="memory_delete_error">JARVIS could not delete that memory. Please try again.</string>
     <string name="memory_retrieval_error">JARVIS could not read local memory, so no memory context was sent. Please try again.</string>
     <string name="memory_saving">Saving approved memory…</string>
+    <string name="device_action_processing">Checking and performing the supported device action…</string>
+    <string name="device_action_unsupported">That device request is not in JARVIS\'s supported action allowlist. Nothing was changed.</string>
+    <string name="device_action_in_progress">Another device action is still being verified. Please wait.</string>
+    <string name="device_confirmation_title">Confirm device action</string>
+    <string name="device_confirmation_message">Allow JARVIS to %1$s?</string>
+    <string name="device_confirmation_allow">Allow</string>
+    <string name="device_confirmation_cancel">Cancel</string>
+    <string name="device_action_cancelled">Cancelled. No device action was performed.</string>
+    <string name="device_flashlight_on">Flashlight is on.</string>
+    <string name="device_flashlight_off">Flashlight is off.</string>
+    <string name="device_flashlight_already_on">Flashlight is already on.</string>
+    <string name="device_flashlight_already_off">Flashlight is already off.</string>
+    <string name="device_flashlight_unavailable">No available flashlight was found on this device.</string>
+    <string name="device_flashlight_verify_failed">JARVIS could not verify the flashlight state, so it cannot report that the action succeeded.</string>
+    <string name="device_battery_level">Battery charge is %1$d%%.</string>
+    <string name="device_battery_unavailable">JARVIS could not read the current battery level.</string>
+    <string name="device_volume_level">Media volume is %1$d of %2$d.</string>
+    <string name="device_volume_already_max">Media volume is already at maximum (%1$d of %2$d).</string>
+    <string name="device_volume_already_min">Media volume is already at minimum (%1$d of %2$d).</string>
+    <string name="device_volume_failed">JARVIS could not verify the media volume change.</string>
+    <string name="device_app_youtube">YouTube</string>
+    <string name="device_app_chrome">Chrome</string>
+    <string name="device_app_maps">Google Maps</string>
+    <string name="device_app_started">Started %1$s.</string>
+    <string name="device_app_unavailable">JARVIS could not open %1$s. It may not be installed or available.</string>
+    <string name="device_settings_wifi">Wi-Fi</string>
+    <string name="device_settings_sound">sound</string>
+    <string name="device_settings_display">display</string>
+    <string name="device_settings_general">Android</string>
+    <string name="device_settings_opened">Opened %1$s settings.</string>
+    <string name="device_settings_unavailable">JARVIS could not open %1$s settings on this device.</string>
     <string-array name="memory_categories">
         <item>@string/memory_category_personal_context</item>
         <item>@string/memory_category_preferences</item>

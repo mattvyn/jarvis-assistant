@@ -8,6 +8,7 @@ import android.speech.tts.UtteranceProgressListener;
 import android.util.Log;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 
 import java.util.Locale;
 import java.util.UUID;
@@ -112,7 +113,7 @@ public final class TTSManager {
                 @Override
                 public void onStart(String utteranceId) {
                     mainHandler.post(() -> {
-                        if (utteranceId.equals(activeUtteranceId)) {
+                        if (isActiveUtterance(utteranceId)) {
                             listener.onStarted();
                         }
                     });
@@ -121,7 +122,7 @@ public final class TTSManager {
                 @Override
                 public void onDone(String utteranceId) {
                     mainHandler.post(() -> {
-                        if (utteranceId.equals(activeUtteranceId)) {
+                        if (isActiveUtterance(utteranceId)) {
                             activeUtteranceId = null;
                             speaking = false;
                             listener.onFinished();
@@ -132,7 +133,7 @@ public final class TTSManager {
                 @Override
                 public void onError(String utteranceId) {
                     mainHandler.post(() -> {
-                        if (utteranceId.equals(activeUtteranceId)) {
+                        if (isActiveUtterance(utteranceId)) {
                             activeUtteranceId = null;
                             speaking = false;
                             listener.onError();
@@ -143,7 +144,7 @@ public final class TTSManager {
                 @Override
                 public void onStop(String utteranceId, boolean interrupted) {
                     mainHandler.post(() -> {
-                        if (utteranceId.equals(activeUtteranceId)) {
+                        if (isActiveUtterance(utteranceId)) {
                             activeUtteranceId = null;
                             speaking = false;
                             listener.onStopped();
@@ -158,6 +159,10 @@ public final class TTSManager {
         }
         initialized = true;
         speakPendingText();
+    }
+
+    private boolean isActiveUtterance(@Nullable String utteranceId) {
+        return utteranceId != null && utteranceId.equals(activeUtteranceId);
     }
 
     private void speakPendingText() {

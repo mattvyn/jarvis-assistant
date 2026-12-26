@@ -25,9 +25,19 @@ import com.jarvis.assistant.memory.MemorySuggestionParser;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.Executor;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.TimeUnit;
 
 public final class GeminiManager {
     private static final String TAG = "JarvisGemini";
+    private static final int REQUEST_TIMEOUT_SECONDS = 40;
+    private static final ScheduledExecutorService TIMEOUT_EXECUTOR =
+            Executors.newSingleThreadScheduledExecutor(runnable -> {
+                Thread thread = new Thread(runnable, "jarvis-gemini-timeouts");
+                thread.setDaemon(true);
+                return thread;
+            });
     public static final String PRIMARY_MODEL_NAME = "gemini-4-hydrogen";
     private static final String[] MODEL_CHAIN = {
             PRIMARY_MODEL_NAME,
@@ -174,26 +184,41 @@ public final class GeminiManager {
         try {
             ChatFutures chat = modelClient.model.startChat(history);
             ListenableFuture<GenerateContentResponse> responseFuture =
-                    chat.sendMessage(requestMessage);
+                    Futures.withTimeout(
+                            chat.sendMessage(requestMessage),
+                            REQUEST_TIMEOUT_SECONDS,
+                            TimeUnit.SECONDS,
+                            TIMEOUT_EXECUTOR
+                    );
             Futures.addCallback(responseFuture, new FutureCallback<GenerateContentResponse>() {
                 @Override
                 public void onSuccess(GenerateContentResponse response) {
-                    String modelResponse = response.getText();
-                    if (modelResponse == null || modelResponse.trim().isEmpty()) {
+                    String responseText;
+                    MemoryCandidate suggestion;
+                    try {
+                        String modelResponse = response.getText();
+                        if (modelResponse == null || modelResponse.trim().isEmpty()) {
+                            finishRequest();
+                            callback.onFailure(
+                                    "Gemini returned no text response. Please try again."
+                            );
+                            return;
+                        }
+                        MemorySuggestionParser.Result parsedResponse =
+                                MemorySuggestionParser.parse(modelResponse, originalUserText);
+                        responseText = parsedResponse.getVisibleResponse();
+                        suggestion = parsedResponse.getSuggestion();
+                        if (responseText.isEmpty()) {
+                            finishRequest();
+                            callback.onFailure(
+                                    "Gemini returned no visible text response. Please try again."
+                            );
+                            return;
+                        }
+                    } catch (RuntimeException error) {
                         finishRequest();
-                        callback.onFailure(
-                                "Gemini returned no text response. Please try again."
-                        );
-                        return;
-                    }
-                    MemorySuggestionParser.Result parsedResponse =
-                            MemorySuggestionParser.parse(modelResponse, originalUserText);
-                    String responseText = parsedResponse.getVisibleResponse();
-                    if (responseText.isEmpty()) {
-                        finishRequest();
-                        callback.onFailure(
-                                "Gemini returned no visible text response. Please try again."
-                        );
+                        logFailure(modelClient.modelName, error);
+                        callback.onFailure(ChatErrorMapper.toUserMessage(error));
                         return;
                     }
 
@@ -212,7 +237,7 @@ public final class GeminiManager {
                     }
                     callback.onSuccess(
                             responseText,
-                            parsedResponse.getSuggestion(),
+                            suggestion,
                             modelClient.modelName
                     );
                 }

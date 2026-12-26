@@ -10,6 +10,7 @@ import java.util.Collections;
 import java.util.IdentityHashMap;
 import java.util.Locale;
 import java.util.Set;
+import java.util.concurrent.TimeoutException;
 
 public final class ChatErrorMapper {
     private ChatErrorMapper() {
@@ -45,7 +46,8 @@ public final class ChatErrorMapper {
             if (current instanceof IOException
                     || current instanceof UnknownHostException
                     || current instanceof SocketTimeoutException
-                    || current instanceof ConnectException) {
+                    || current instanceof ConnectException
+                    || current instanceof TimeoutException) {
                 networkFailure = true;
             }
             if (current.getMessage() != null) {

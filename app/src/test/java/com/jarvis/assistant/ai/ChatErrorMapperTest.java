@@ -4,6 +4,7 @@ import org.junit.Test;
 
 import java.io.IOException;
 import java.net.UnknownHostException;
+import java.util.concurrent.TimeoutException;
 
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
@@ -29,6 +30,18 @@ public class ChatErrorMapperTest {
 
         assertTrue(message.contains("Check your internet connection"));
         assertFalse(ChatErrorMapper.isQuotaError(error));
+    }
+
+    @Test
+    public void mapsGeminiRequestTimeoutToNetworkGuidance() {
+        String message = ChatErrorMapper.toUserMessage(
+                new TimeoutException("Gemini request timed out")
+        );
+
+        assertTrue(message.contains("Check your internet connection"));
+        assertFalse(ChatErrorMapper.isQuotaError(
+                new TimeoutException("Gemini request timed out")
+        ));
     }
 
     @Test

@@ -51,19 +51,47 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Configure stable debug signing key
+      - name: Verify pinned debug signing key
         shell: bash
         run: |
           set -euo pipefail
-          install -D -m 600 ci/jarvis-debug.keystore "$HOME/.android/debug.keystore"
-          keytool -list \
-            -keystore "$HOME/.android/debug.keystore" \
+          expected='c24fdd5e47285b00a836fc919b12bcb41fc1b08c1b5077eaf8d86ba9f51e26cd'
+          actual="$(keytool -list -v \
+            -keystore ci/jarvis-debug.keystore \
             -storetype JKS \
             -storepass android \
-            -alias androiddebugkey >/dev/null
+            -alias androiddebugkey \
+            | sed -n 's/^[[:space:]]*SHA256: //p' \
+            | tr -d ':' \
+            | tr '[:upper:]' '[:lower:]')"
+          if [[ "$actual" != "$expected" ]]; then
+            echo "Pinned debug keystore fingerprint mismatch: $actual" >&2
+            exit 1
+          fi
 
       - name: Build debug APK
         run: bash ./gradlew --no-daemon assembleDebug
+
+      - name: Verify debug APK signature
+        shell: bash
+        run: |
+          set -euo pipefail
+          apk="app/build/outputs/apk/debug/app-debug.apk"
+          apksigner="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}/build-tools/35.0.0/apksigner"
+          expected='c24fdd5e47285b00a836fc919b12bcb41fc1b08c1b5077eaf8d86ba9f51e26cd'
+          if [[ ! -x "$apksigner" ]]; then
+            echo "Could not find executable apksigner at $apksigner" >&2
+            exit 1
+          fi
+          actual="$("$apksigner" verify --print-certs "$apk" \
+            | awk -F': ' '/certificate SHA-256 digest:/ { print $2; exit }' \
+            | tr -d '[:space:]' \
+            | tr '[:upper:]' '[:lower:]')"
+          if [[ "$actual" != "$expected" ]]; then
+            echo "Debug APK signer mismatch: expected $expected, got $actual" >&2
+            exit 1
+          fi
+          echo "Debug APK signer SHA-256 matches the pinned key."
 
       - name: Upload debug APK
         uses: actions/upload-artifact@v4

@@ -2,6 +2,7 @@ package com.jarvis.assistant.activities;
 
 import android.content.Intent;
 import android.os.Bundle;
+import android.util.Log;
 import android.widget.ImageView;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -10,6 +11,7 @@ import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.widget.NestedScrollView;
 
+import com.jarvis.assistant.BuildConfig;
 import com.google.android.material.bottomnavigation.BottomNavigationView;
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.textfield.TextInputEditText;
@@ -19,6 +21,8 @@ import com.jarvis.assistant.ai.GeminiManager;
 import com.jarvis.assistant.utils.AppState;
 
 public class MainActivity extends AppCompatActivity {
+    private static final String TAG = "JarvisGemini";
+
     private TextView statusText;
     private TextView conversationText;
     private NestedScrollView conversationScroll;
@@ -95,6 +99,9 @@ public class MainActivity extends AppCompatActivity {
                     }
                 });
             } catch (RuntimeException | ExceptionInInitializerError error) {
+                if (BuildConfig.DEBUG) {
+                    Log.e(TAG, "Firebase AI Logic initialization failed", error);
+                }
                 showChatFailure(sendButton, ChatErrorMapper.toUserMessage(error));
             }
         });

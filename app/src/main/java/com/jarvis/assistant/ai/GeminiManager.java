@@ -2,9 +2,11 @@ package com.jarvis.assistant.ai;
 
 import android.os.Handler;
 import android.os.Looper;
+import android.util.Log;
 
 import androidx.annotation.NonNull;
 
+import com.jarvis.assistant.BuildConfig;
 import com.google.common.util.concurrent.FutureCallback;
 import com.google.common.util.concurrent.Futures;
 import com.google.common.util.concurrent.ListenableFuture;
@@ -22,6 +24,7 @@ import java.util.List;
 import java.util.concurrent.Executor;
 
 public final class GeminiManager {
+    private static final String TAG = "JarvisGemini";
     private static final String MODEL_NAME = "gemini-4-hydrogen";
     private static final String SYSTEM_INSTRUCTION =
             "You are JARVIS, a capable, composed, and courteous personal AI assistant. "
@@ -118,12 +121,20 @@ public final class GeminiManager {
                 @Override
                 public void onFailure(@NonNull Throwable error) {
                     finishRequest();
+                    logFailure(error);
                     callback.onFailure(ChatErrorMapper.toUserMessage(error));
                 }
             }, mainExecutor);
         } catch (RuntimeException error) {
             finishRequest();
+            logFailure(error);
             callback.onFailure(ChatErrorMapper.toUserMessage(error));
+        }
+    }
+
+    private static void logFailure(@NonNull Throwable error) {
+        if (BuildConfig.DEBUG) {
+            Log.e(TAG, "Firebase AI Logic request failed", error);
         }
     }
 
